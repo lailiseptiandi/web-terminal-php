@@ -12,14 +12,14 @@ chmod 600 .env
 php -r '$p = rtrim(fgets(STDIN), "\r\n"); echo password_hash($p, PASSWORD_DEFAULT), PHP_EOL;'
 ```
 
-Ketik password untuk membuat hash, lalu masukkan hasilnya ke `TERMINAL_PASSWORD_HASH` di `.env`. Atur `TERMINAL_USERNAME` dan, bila perlu, path absolut `TERMINAL_WORKSPACE_ROOT` dan `TERMINAL_START_DIRECTORY`. Jangan commit `.env`.
+Ketik password untuk membuat hash, lalu salin seluruh hasilnya ke `TERMINAL_PASSWORD_HASH` di `.env`, termasuk semua karakter `$`. Nilai boleh diapit tanda kutip tunggal. Atur `TERMINAL_USERNAME` dan, bila perlu, path absolut `TERMINAL_WORKSPACE_ROOT` dan `TERMINAL_START_DIRECTORY`. Jangan commit `.env`.
 
 ```sh
 bash skill.sh doctor
-php -S 127.0.0.1:8080 terminal.php
+php -S 127.0.0.1:8080 -t public
 ```
 
-Buka `http://127.0.0.1:8080` dan login. `cd` menyimpan folder aktif dalam sesi; `Tab` melengkapi path direktori. `nano file` membuka editor browser. Ketik `help` untuk daftar perintah. Jika Composer atau Node belum ada, tersedia `composer portable-install` dan `node portable-install`; file hasil instalasi diabaikan oleh Git.
+Buka `http://127.0.0.1:8080/` dan login. Jalankan perintah server dari folder repo. Opsi `-t public` menyediakan halaman `/` dan menjaga `.env` di luar document root. `cd` menyimpan folder aktif dalam sesi; `Tab` melengkapi path direktori. `nano file` membuka editor browser. Ketik `help` untuk daftar perintah. Jika Composer atau Node belum ada, tersedia `composer portable-install` dan `node portable-install`; file hasil instalasi diabaikan oleh Git.
 
 ## Mode Bash
 

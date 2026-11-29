@@ -3,7 +3,7 @@ declare(strict_types=1);
 /* Browser command console with persistent cwd. Keep behind HTTPS and additional access controls. */
 if (PHP_SAPI === 'cli-server') {
     $path = rawurldecode((string)parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH));
-    if ($path !== '/' && $path !== '/terminal.php') { http_response_code(404); exit('Not found'); }
+    if (!in_array($path, ['/', '/index.php', '/terminal.php'], true)) { http_response_code(404); exit('Not found'); }
 }
 
 $envFile = getenv('TERMINAL_ENV_FILE');
@@ -15,7 +15,11 @@ if (is_file($envFile)) {
 }
 $config = static function (string $key, string $default = '') use ($settings): string {
     $value = getenv($key);
-    return $value !== false ? $value : (is_string($settings[$key] ?? null) ? $settings[$key] : $default);
+    if ($value !== false) return $value;
+    $value = $settings[$key] ?? null;
+    if (!is_string($value)) return $default;
+    // INI_SCANNER_RAW removes double quotes but preserves single quotes.
+    return strlen($value)>=2 && $value[0]==="'" && str_ends_with($value,"'") ? substr($value,1,-1) : $value;
 };
 define('USERNAME', $config('TERMINAL_USERNAME'));
 define('PASSWORD_HASH', $config('TERMINAL_PASSWORD_HASH'));
@@ -26,9 +30,22 @@ const MAX_SECONDS = 120;
 const MAX_EDIT_SIZE = 1048576;
 
 if (ALLOWED_IPS && !in_array($_SERVER['REMOTE_ADDR'] ?? '', ALLOWED_IPS, true)) { http_response_code(403); exit('Forbidden'); }
-$root = realpath($config('TERMINAL_WORKSPACE_ROOT', __DIR__));
-$startDir = realpath($config('TERMINAL_START_DIRECTORY', $root ?: __DIR__));
-if (!$root || !is_dir($root) || !$startDir || !is_dir($startDir) || !inside($startDir, $root) || USERNAME === '' || !password_get_info(PASSWORD_HASH)['algo']) { http_response_code(503); exit('Configure TERMINAL_USERNAME, TERMINAL_PASSWORD_HASH and workspace settings first.'); }
+$rootPath = $config('TERMINAL_WORKSPACE_ROOT', __DIR__);
+$root = $rootPath!=='' ? realpath($rootPath) : false;
+$startPath = $config('TERMINAL_START_DIRECTORY', $root ?: __DIR__);
+$startDir = $startPath!=='' ? realpath($startPath) : false;
+$configErrors = [];
+if (USERNAME==='') $configErrors[] = 'Set TERMINAL_USERNAME.';
+if (!password_get_info(PASSWORD_HASH)['algo']) $configErrors[] = 'Set TERMINAL_PASSWORD_HASH to a valid PHP password_hash() result.';
+if (!$root || !is_dir($root)) $configErrors[] = 'Set TERMINAL_WORKSPACE_ROOT to an existing directory.';
+elseif (!$startDir || !is_dir($startDir) || !inside($startDir,$root)) $configErrors[] = 'Set TERMINAL_START_DIRECTORY to an existing directory inside TERMINAL_WORKSPACE_ROOT.';
+if ($configErrors) {
+    $details = implode(' ', $configErrors);
+    error_log('Web terminal configuration: '.$details);
+    http_response_code(503);
+    header('Content-Type: text/plain; charset=utf-8');
+    exit(PHP_SAPI==='cli-server' ? $details : 'Terminal configuration error. Check the PHP error log.');
+}
 ini_set('session.use_strict_mode', '1');
 ini_set('session.cookie_httponly', '1');
 ini_set('session.cookie_samesite', 'Strict');
