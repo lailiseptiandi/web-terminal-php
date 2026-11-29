@@ -1,0 +1,3 @@
+<FilesMatch "^\.|^(?:skill\.sh|composer\.phar)$">
+    Require all denied
+</FilesMatch>
